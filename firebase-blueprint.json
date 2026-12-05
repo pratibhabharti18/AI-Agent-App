@@ -1,0 +1,471 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Root user identity anchor for owner-isolated subcollections.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "onboardingCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "onboardingCompleted", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Personal routine, wake-up, theme, and customizable dashboard preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "preferredName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "wakeUpTime": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+        "bedtimeTarget": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+        "sleepHoursTarget": { "type": "number" },
+        "alarmSound": { "type": "string", "enum": ["champagne_chime", "morning_harp", "soft_piano", "sunrise_bell"] },
+        "morningIntention": { "type": "string", "maxLength": 240 },
+        "darkMode": { "type": "boolean" },
+        "quietHoursStart": { "type": "string", "maxLength": 5 },
+        "quietHoursEnd": { "type": "string", "maxLength": 5 },
+        "notificationsEnabled": { "type": "boolean" },
+        "dashboardWidgets": { "type": "array" },
+        "morningChecklist": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "preferredName",
+        "wakeUpTime",
+        "bedtimeTarget",
+        "sleepHoursTarget",
+        "alarmSound",
+        "morningIntention",
+        "darkMode",
+        "notificationsEnabled",
+        "dashboardWidgets",
+        "morningChecklist",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Hierarchical life goal (yearly, quarterly, monthly, weekly) with measurable milestones.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 600 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "career_learning",
+            "fitness_wellness",
+            "financial_growth",
+            "personal_development",
+            "business_projects",
+            "office_work",
+            "personal_social",
+            "mental_wellness"
+          ]
+        },
+        "horizon": { "type": "string", "enum": ["yearly", "quarterly", "monthly", "weekly"] },
+        "year": { "type": "integer" },
+        "startingValue": { "type": "number" },
+        "targetValue": { "type": "number" },
+        "currentValue": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 32 },
+        "targetDate": { "type": "string", "maxLength": 20 },
+        "priority": { "type": "string", "enum": ["critical", "important", "normal", "optional"] },
+        "status": { "type": "string", "enum": ["not_started", "in_progress", "falling_behind", "paused", "achieved", "cancelled"] },
+        "milestones": { "type": "array" },
+        "milestoneDone": { "type": "array" },
+        "visionId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "description",
+        "category",
+        "horizon",
+        "year",
+        "startingValue",
+        "targetValue",
+        "currentValue",
+        "unit",
+        "targetDate",
+        "priority",
+        "status",
+        "milestones",
+        "milestoneDone",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VisionItem": {
+      "title": "VisionItem",
+      "description": "Dream life vision board card linked to measurable goals and affirmations.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 500 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "dream_career",
+            "financial_freedom",
+            "dream_home",
+            "travel",
+            "fitness_body",
+            "beauty_style",
+            "relationships_social",
+            "personal_growth",
+            "business_entrepreneurship",
+            "lifestyle_experiences"
+          ]
+        },
+        "affirmation": { "type": "string", "maxLength": 240 },
+        "targetDate": { "type": "string", "maxLength": 20 },
+        "imageUrl": { "type": "string", "maxLength": 1200 },
+        "linkedGoalId": { "type": "string", "maxLength": 128 },
+        "progress": { "type": "number" },
+        "status": { "type": "string", "enum": ["dreaming", "in_motion", "manifested"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "description",
+        "category",
+        "affirmation",
+        "targetDate",
+        "imageUrl",
+        "progress",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "Recurring habit with streak protection on scheduled rest days.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 40 },
+        "frequency": { "type": "string", "enum": ["daily", "weekly"] },
+        "targetDaysPerWeek": { "type": "integer" },
+        "reminderTime": { "type": "string", "maxLength": 10 },
+        "targetDurationMinutes": { "type": "integer" },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "restDays": { "type": "array" },
+        "completedDates": { "type": "array" },
+        "currentStreak": { "type": "integer" },
+        "longestStreak": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "frequency",
+        "targetDaysPerWeek",
+        "reminderTime",
+        "targetDurationMinutes",
+        "startDate",
+        "restDays",
+        "completedDates",
+        "currentStreak",
+        "longestStreak",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyTask": {
+      "title": "DailyTask",
+      "description": "Scheduled daily task with multi-level accountability verification.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "startTime": { "type": "string", "maxLength": 5 },
+        "durationMinutes": { "type": "integer" },
+        "actualMinutes": { "type": "integer" },
+        "category": { "type": "string", "maxLength": 40 },
+        "priority": { "type": "string", "enum": ["critical", "important", "normal", "optional"] },
+        "status": { "type": "string", "enum": ["pending", "completed", "postponed", "missed"] },
+        "verificationType": { "type": "string", "enum": ["none", "manual", "timer", "evidence", "calendar", "ai_evaluated"] },
+        "proofNote": { "type": "string", "maxLength": 800 },
+        "aiEvaluation": { "type": "string", "maxLength": 800 },
+        "missedReason": { "type": "string", "maxLength": 300 },
+        "calendarEventId": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "date",
+        "startTime",
+        "durationMinutes",
+        "actualMinutes",
+        "category",
+        "priority",
+        "status",
+        "verificationType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PeriodLog": {
+      "title": "PeriodLog",
+      "description": "Strictly private menstrual cycle and symptom log.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "isPeriodDay": { "type": "boolean" },
+        "bleedingIntensity": { "type": "string", "enum": ["none", "spotting", "light", "medium", "heavy"] },
+        "energyLevel": { "type": "integer" },
+        "sleepQuality": { "type": "integer" },
+        "mood": { "type": "string", "maxLength": 60 },
+        "symptoms": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "isPeriodDay",
+        "bleedingIntensity",
+        "energyLevel",
+        "sleepQuality",
+        "mood",
+        "symptoms",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WellnessLog": {
+      "title": "WellnessLog",
+      "description": "Fitness, hydration, sleep, weight, and daily energy check-in.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "weightKg": { "type": "number" },
+        "targetWeightKg": { "type": "number" },
+        "workoutType": { "type": "string", "maxLength": 80 },
+        "workoutMinutes": { "type": "integer" },
+        "steps": { "type": "integer" },
+        "waterLiters": { "type": "number" },
+        "sleepHours": { "type": "number" },
+        "energyLevel": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "weightKg",
+        "targetWeightKg",
+        "workoutType",
+        "workoutMinutes",
+        "steps",
+        "waterLiters",
+        "sleepHours",
+        "energyLevel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CareerItem": {
+      "title": "CareerItem",
+      "description": "Career skill track or job application record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["skill", "application"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "company": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "maxLength": 40 },
+        "progress": { "type": "integer" },
+        "targetDate": { "type": "string", "maxLength": 20 },
+        "jobLink": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "kind", "title", "status", "progress", "createdAt", "updatedAt"]
+    },
+    "FinanceRecord": {
+      "title": "FinanceRecord",
+      "description": "Personal income, expense, SIP investment, or savings goal record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["income", "expense", "investment", "goal"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "amount": { "type": "number" },
+        "targetAmount": { "type": "number" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "kind", "title", "category", "amount", "date", "createdAt", "updatedAt"]
+    },
+    "BusinessProject": {
+      "title": "BusinessProject",
+      "description": "Business or side project with milestones and revenue tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "objective": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["ideation", "active", "paused", "launched"] },
+        "progress": { "type": "integer" },
+        "revenueTarget": { "type": "number" },
+        "revenueActual": { "type": "number" },
+        "expenses": { "type": "number" },
+        "deadline": { "type": "string", "maxLength": 20 },
+        "nextAction": { "type": "string", "maxLength": 240 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "objective",
+        "status",
+        "progress",
+        "revenueTarget",
+        "revenueActual",
+        "expenses",
+        "deadline",
+        "nextAction",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReflectionEntry": {
+      "title": "ReflectionEntry",
+      "description": "Daily night review, gratitude reflection, and romanticise-my-life journal entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "topThreeDone": { "type": "boolean" },
+        "routineFollowed": { "type": "boolean" },
+        "exercised": { "type": "boolean" },
+        "learnedSomething": { "type": "boolean" },
+        "financesManaged": { "type": "boolean" },
+        "mood": { "type": "string", "maxLength": 60 },
+        "happyMoment": { "type": "string", "maxLength": 600 },
+        "tomorrowImprovement": { "type": "string", "maxLength": 600 },
+        "gratitudeNote": { "type": "string", "maxLength": 600 },
+        "productivityScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "topThreeDone",
+        "routineFollowed",
+        "exercised",
+        "learnedSomething",
+        "financesManaged",
+        "mood",
+        "happyMoment",
+        "tomorrowImprovement",
+        "gratitudeNote",
+        "productivityScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AiMessage": {
+      "title": "AiMessage",
+      "description": "Persisted conversation turn with the HER ERA AI personal assistant.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "proposedActionSummary": { "type": "string", "maxLength": 400 },
+        "actionStatus": { "type": "string", "enum": ["none", "pending_approval", "approved", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "content", "actionStatus", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User account root anchor strictly scoped to the authenticated owner."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User preferences, wake-up settings, morning checklist, and dashboard widget layout."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "User yearly, quarterly, monthly, and weekly goals."
+    },
+    "/users/{userId}/visionItems/{visionId}": {
+      "schema": { "$ref": "#/entities/VisionItem" },
+      "description": "User vision board dreams and affirmations."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/Habit" },
+      "description": "User habits, rest days, and streak completion dates."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/DailyTask" },
+      "description": "User daily schedule blocks and accountability records."
+    },
+    "/users/{userId}/periodLogs/{logId}": {
+      "schema": { "$ref": "#/entities/PeriodLog" },
+      "description": "Private menstrual cycle and daily symptom records."
+    },
+    "/users/{userId}/wellnessLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WellnessLog" },
+      "description": "Fitness, hydration, sleep, and daily energy check-ins."
+    },
+    "/users/{userId}/careerItems/{itemId}": {
+      "schema": { "$ref": "#/entities/CareerItem" },
+      "description": "Career skills, AI learning tracks, and job applications."
+    },
+    "/users/{userId}/financeRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/FinanceRecord" },
+      "description": "Personal finance income, expenses, SIP investments, and goals."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/BusinessProject" },
+      "description": "Business and side project tracking."
+    },
+    "/users/{userId}/reflections/{reflectionId}": {
+      "schema": { "$ref": "#/entities/ReflectionEntry" },
+      "description": "Night review and daily gratitude journal entries."
+    },
+    "/users/{userId}/aiMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiMessage" },
+      "description": "AI agent conversation history and pending schedule confirmations."
+    }
+  }
+}

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF9F5" />
+      <stop offset="55%" stop-color="#F8E8EF" />
+      <stop offset="100%" stop-color="#F5DCE7" />
+    </linearGradient>
+    <linearGradient id="roseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D98BB7" />
+      <stop offset="100%" stop-color="#80566C" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="none" stroke="#E9D8C5" stroke-width="6" />
+  <circle cx="256" cy="256" r="154" fill="none" stroke="#D98BB7" stroke-opacity="0.35" stroke-width="3" />
+  <!-- Monogram H -->
+  <path d="M168 158 V354 M344 158 V354 M168 256 H344" stroke="url(#roseGrad)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <!-- Top Champagne Sparkle -->
+  <path d="M256 96 L266 124 L294 134 L266 144 L256 172 L246 144 L218 134 L246 124 Z" fill="#D98BB7" />
+  <!-- Subtle Bottom Accent Dot -->
+  <circle cx="256" cy="390" r="10" fill="#80566C" />
+</svg>

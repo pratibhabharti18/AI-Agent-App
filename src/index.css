@@ -1,0 +1,93 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg-cream: #FFF9F5;
+    --bg-baby: #F8E8EF;
+    --bg-blush: #F5DCE7;
+    --bg-champagne: #E9D8C5;
+    --accent-rose: #D98BB7;
+    --accent-mauve: #80566C;
+    --ink-primary: #42353C;
+  }
+
+  html {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #FFF9F5;
+    color: #42353C;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html.dark {
+    background-color: #1D151A;
+    color: #F8E8EF;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+  }
+}
+
+.font-display {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Official Sign in with Google button styling */
+.gsi-material-button {
+  user-select: none;
+  appearance: none;
+  background-color: #FFFFFF;
+  border: 1px solid #E9D8C5;
+  border-radius: 14px;
+  color: #42353C;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  height: 48px;
+  padding: 0 22px;
+  position: relative;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+}
+
+.gsi-material-button:hover {
+  background-color: #FFF9F5;
+  box-shadow: 0 6px 20px -6px rgba(128, 86, 108, 0.22);
+}
+
+.gsi-material-button:active {
+  transform: scale(0.985);
+}
+
+.gsi-material-button-content-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.gsi-material-button-icon {
+  height: 20px;
+  width: 20px;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

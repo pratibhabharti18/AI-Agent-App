@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgMaskGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF9F5" />
+      <stop offset="50%" stop-color="#F8E8EF" />
+      <stop offset="100%" stop-color="#F5DCE7" />
+    </linearGradient>
+    <linearGradient id="roseMaskGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D98BB7" />
+      <stop offset="100%" stop-color="#80566C" />
+    </linearGradient>
+  </defs>
+  <!-- Full-bleed background for Android adaptive icon masks -->
+  <rect width="512" height="512" fill="url(#bgMaskGrad)" />
+  <!-- Artwork kept strictly within central 70% safe zone (padding ~15% all sides) -->
+  <circle cx="256" cy="256" r="132" fill="none" stroke="#E9D8C5" stroke-width="5" />
+  <path d="M192 184 V328 M320 184 V328 M192 256 H320" stroke="url(#roseMaskGrad)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <path d="M256 138 L264 160 L286 168 L264 176 L256 198 L248 176 L226 168 L248 160 Z" fill="#D98BB7" />
+  <circle cx="256" cy="356" r="8" fill="#80566C" />
+</svg>

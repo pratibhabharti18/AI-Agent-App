@@ -1,0 +1,6 @@
+{
+  "name": "HER ERA AI",
+  "description": "Romanticise Your Life. Discipline Your Dreams. Personal AI life manager, accountability partner, and wellness companion.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

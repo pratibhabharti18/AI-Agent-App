@@ -1,0 +1,675 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedEmail() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function userAnchorExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidDateStr(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidTimeStr(val) {
+      return val is string && val.size() == 5 && val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isBoundedStringList(arr, maxItems, maxItemLen) {
+      return arr is list
+        && arr.size() <= maxItems
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    function isBoundedBoolList(arr, maxItems) {
+      return arr is list
+        && arr.size() <= maxItems
+        && (arr.size() == 0 || arr[0] is bool);
+    }
+
+    function isBoundedIntList(arr, maxItems) {
+      return arr is list
+        && arr.size() <= maxItems
+        && (arr.size() == 0 || arr[0] is int);
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'onboardingCompleted', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'onboardingCompleted', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.displayName, 1, 100)
+        && data.onboardingCompleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'preferredName', 'wakeUpTime', 'bedtimeTarget', 'sleepHoursTarget',
+          'alarmSound', 'morningIntention', 'darkMode', 'notificationsEnabled',
+          'dashboardWidgets', 'morningChecklist', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'preferredName', 'wakeUpTime', 'bedtimeTarget', 'sleepHoursTarget',
+          'alarmSound', 'morningIntention', 'darkMode', 'quietHoursStart', 'quietHoursEnd',
+          'notificationsEnabled', 'dashboardWidgets', 'morningChecklist', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.preferredName, 1, 80)
+        && isValidTimeStr(data.wakeUpTime)
+        && isValidTimeStr(data.bedtimeTarget)
+        && data.sleepHoursTarget is number && data.sleepHoursTarget >= 4 && data.sleepHoursTarget <= 12
+        && data.alarmSound in ['champagne_chime', 'morning_harp', 'soft_piano', 'sunrise_bell']
+        && isBoundedString(data.morningIntention, 0, 240)
+        && data.darkMode is bool
+        && (!('quietHoursStart' in data) || isValidTimeStr(data.quietHoursStart))
+        && (!('quietHoursEnd' in data) || isValidTimeStr(data.quietHoursEnd))
+        && data.notificationsEnabled is bool
+        && isBoundedStringList(data.dashboardWidgets, 12, 40)
+        && isBoundedStringList(data.morningChecklist, 20, 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGoal(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'description', 'category', 'horizon', 'year',
+          'startingValue', 'targetValue', 'currentValue', 'unit', 'targetDate',
+          'priority', 'status', 'milestones', 'milestoneDone', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'description', 'category', 'horizon', 'year',
+          'startingValue', 'targetValue', 'currentValue', 'unit', 'targetDate',
+          'priority', 'status', 'milestones', 'milestoneDone', 'visionId', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 1, 160)
+        && isBoundedString(data.description, 0, 600)
+        && data.category in [
+          'career_learning', 'fitness_wellness', 'financial_growth', 'personal_development',
+          'business_projects', 'office_work', 'personal_social', 'mental_wellness'
+        ]
+        && data.horizon in ['yearly', 'quarterly', 'monthly', 'weekly']
+        && data.year is int && data.year >= 2020 && data.year <= 2100
+        && data.startingValue is number
+        && data.targetValue is number
+        && data.currentValue is number
+        && isBoundedString(data.unit, 0, 32)
+        && isBoundedString(data.targetDate, 0, 20)
+        && data.priority in ['critical', 'important', 'normal', 'optional']
+        && data.status in ['not_started', 'in_progress', 'falling_behind', 'paused', 'achieved', 'cancelled']
+        && isBoundedStringList(data.milestones, 20, 140)
+        && isBoundedBoolList(data.milestoneDone, 20)
+        && (!('visionId' in data) || isBoundedString(data.visionId, 0, 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVisionItem(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'description', 'category', 'affirmation',
+          'targetDate', 'imageUrl', 'progress', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'description', 'category', 'affirmation',
+          'targetDate', 'imageUrl', 'linkedGoalId', 'progress', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 1, 140)
+        && isBoundedString(data.description, 0, 500)
+        && data.category in [
+          'dream_career', 'financial_freedom', 'dream_home', 'travel',
+          'fitness_body', 'beauty_style', 'relationships_social',
+          'personal_growth', 'business_entrepreneurship', 'lifestyle_experiences'
+        ]
+        && isBoundedString(data.affirmation, 0, 240)
+        && isBoundedString(data.targetDate, 0, 20)
+        && isBoundedString(data.imageUrl, 0, 1200)
+        && (!('linkedGoalId' in data) || isBoundedString(data.linkedGoalId, 0, 128))
+        && data.progress is number && data.progress >= 0 && data.progress <= 100
+        && data.status in ['dreaming', 'in_motion', 'manifested']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabit(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'category', 'frequency', 'targetDaysPerWeek',
+          'reminderTime', 'targetDurationMinutes', 'startDate', 'restDays',
+          'completedDates', 'currentStreak', 'longestStreak', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'category', 'frequency', 'targetDaysPerWeek',
+          'reminderTime', 'targetDurationMinutes', 'startDate', 'restDays',
+          'completedDates', 'currentStreak', 'longestStreak', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 1, 120)
+        && isBoundedString(data.category, 1, 40)
+        && data.frequency in ['daily', 'weekly']
+        && data.targetDaysPerWeek is int && data.targetDaysPerWeek >= 1 && data.targetDaysPerWeek <= 7
+        && isBoundedString(data.reminderTime, 0, 10)
+        && data.targetDurationMinutes is int && data.targetDurationMinutes >= 1 && data.targetDurationMinutes <= 360
+        && isBoundedString(data.startDate, 0, 20)
+        && isBoundedIntList(data.restDays, 7)
+        && isBoundedStringList(data.completedDates, 400, 10)
+        && data.currentStreak is int && data.currentStreak >= 0
+        && data.longestStreak is int && data.longestStreak >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'date', 'startTime', 'durationMinutes', 'actualMinutes',
+          'category', 'priority', 'status', 'verificationType', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'date', 'startTime', 'durationMinutes', 'actualMinutes',
+          'category', 'priority', 'status', 'verificationType', 'proofNote', 'aiEvaluation',
+          'missedReason', 'calendarEventId', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 1, 180)
+        && isValidDateStr(data.date)
+        && isValidTimeStr(data.startTime)
+        && data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 720
+        && data.actualMinutes is int && data.actualMinutes >= 0 && data.actualMinutes <= 720
+        && isBoundedString(data.category, 1, 40)
+        && data.priority in ['critical', 'important', 'normal', 'optional']
+        && data.status in ['pending', 'completed', 'postponed', 'missed']
+        && data.verificationType in ['none', 'manual', 'timer', 'evidence', 'calendar', 'ai_evaluated']
+        && (!('proofNote' in data) || isBoundedString(data.proofNote, 0, 800))
+        && (!('aiEvaluation' in data) || isBoundedString(data.aiEvaluation, 0, 800))
+        && (!('missedReason' in data) || isBoundedString(data.missedReason, 0, 300))
+        && (!('calendarEventId' in data) || isBoundedString(data.calendarEventId, 0, 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPeriodLog(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'date', 'isPeriodDay', 'bleedingIntensity', 'energyLevel',
+          'sleepQuality', 'mood', 'symptoms', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'date', 'isPeriodDay', 'bleedingIntensity', 'energyLevel',
+          'sleepQuality', 'mood', 'symptoms', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidDateStr(data.date)
+        && data.isPeriodDay is bool
+        && data.bleedingIntensity in ['none', 'spotting', 'light', 'medium', 'heavy']
+        && data.energyLevel is int && data.energyLevel >= 1 && data.energyLevel <= 10
+        && data.sleepQuality is int && data.sleepQuality >= 1 && data.sleepQuality <= 10
+        && isBoundedString(data.mood, 0, 60)
+        && isBoundedStringList(data.symptoms, 20, 60)
+        && isBoundedString(data.notes, 0, 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWellnessLog(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'date', 'weightKg', 'targetWeightKg', 'workoutType',
+          'workoutMinutes', 'steps', 'waterLiters', 'sleepHours', 'energyLevel',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'date', 'weightKg', 'targetWeightKg', 'workoutType',
+          'workoutMinutes', 'steps', 'waterLiters', 'sleepHours', 'energyLevel',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidDateStr(data.date)
+        && data.weightKg is number && data.weightKg >= 20 && data.weightKg <= 350
+        && data.targetWeightKg is number && data.targetWeightKg >= 20 && data.targetWeightKg <= 350
+        && isBoundedString(data.workoutType, 0, 80)
+        && data.workoutMinutes is int && data.workoutMinutes >= 0 && data.workoutMinutes <= 600
+        && data.steps is int && data.steps >= 0 && data.steps <= 100000
+        && data.waterLiters is number && data.waterLiters >= 0 && data.waterLiters <= 12
+        && data.sleepHours is number && data.sleepHours >= 0 && data.sleepHours <= 24
+        && data.energyLevel is int && data.energyLevel >= 1 && data.energyLevel <= 10
+        && (!('notes' in data) || isBoundedString(data.notes, 0, 400))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCareerItem(data, userId) {
+      return data.keys().hasAll(['ownerId', 'kind', 'title', 'status', 'progress', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'kind', 'title', 'company', 'status', 'progress',
+          'targetDate', 'jobLink', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.kind in ['skill', 'application']
+        && isBoundedString(data.title, 1, 140)
+        && (!('company' in data) || isBoundedString(data.company, 0, 120))
+        && isBoundedString(data.status, 1, 40)
+        && data.progress is int && data.progress >= 0 && data.progress <= 100
+        && (!('targetDate' in data) || isBoundedString(data.targetDate, 0, 20))
+        && (!('jobLink' in data) || isBoundedString(data.jobLink, 0, 400))
+        && (!('notes' in data) || isBoundedString(data.notes, 0, 600))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinanceRecord(data, userId) {
+      return data.keys().hasAll(['ownerId', 'kind', 'title', 'category', 'amount', 'date', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'kind', 'title', 'category', 'amount', 'targetAmount',
+          'date', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.kind in ['income', 'expense', 'investment', 'goal']
+        && isBoundedString(data.title, 1, 140)
+        && isBoundedString(data.category, 1, 60)
+        && data.amount is number && data.amount >= 0
+        && (!('targetAmount' in data) || (data.targetAmount is number && data.targetAmount >= 0))
+        && isValidDateStr(data.date)
+        && (!('notes' in data) || isBoundedString(data.notes, 0, 400))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'objective', 'status', 'progress', 'revenueTarget',
+          'revenueActual', 'expenses', 'deadline', 'nextAction', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'objective', 'status', 'progress', 'revenueTarget',
+          'revenueActual', 'expenses', 'deadline', 'nextAction', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 1, 140)
+        && isBoundedString(data.objective, 0, 400)
+        && data.status in ['ideation', 'active', 'paused', 'launched']
+        && data.progress is int && data.progress >= 0 && data.progress <= 100
+        && data.revenueTarget is number && data.revenueTarget >= 0
+        && data.revenueActual is number && data.revenueActual >= 0
+        && data.expenses is number && data.expenses >= 0
+        && isBoundedString(data.deadline, 0, 20)
+        && isBoundedString(data.nextAction, 0, 240)
+        && (!('notes' in data) || isBoundedString(data.notes, 0, 600))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReflection(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'date', 'topThreeDone', 'routineFollowed', 'exercised',
+          'learnedSomething', 'financesManaged', 'mood', 'happyMoment',
+          'tomorrowImprovement', 'gratitudeNote', 'productivityScore', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'date', 'topThreeDone', 'routineFollowed', 'exercised',
+          'learnedSomething', 'financesManaged', 'mood', 'happyMoment',
+          'tomorrowImprovement', 'gratitudeNote', 'productivityScore', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidDateStr(data.date)
+        && data.topThreeDone is bool
+        && data.routineFollowed is bool
+        && data.exercised is bool
+        && data.learnedSomething is bool
+        && data.financesManaged is bool
+        && isBoundedString(data.mood, 1, 60)
+        && isBoundedString(data.happyMoment, 0, 600)
+        && isBoundedString(data.tomorrowImprovement, 0, 600)
+        && isBoundedString(data.gratitudeNote, 0, 600)
+        && data.productivityScore is int && data.productivityScore >= 0 && data.productivityScore <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiMessage(data, userId) {
+      return data.keys().hasAll(['ownerId', 'role', 'content', 'actionStatus', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'role', 'content', 'proposedActionSummary', 'actionStatus', 'createdAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.role in ['user', 'assistant']
+        && isBoundedString(data.content, 1, 4000)
+        && (!('proposedActionSummary' in data) || isBoundedString(data.proposedActionSummary, 0, 400))
+        && data.actionStatus in ['none', 'pending_approval', 'approved', 'declined']
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'onboardingCompleted', 'updatedAt']);
+      allow delete: if false;
+
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) && isValidId(prefId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(prefId)
+          && isValidPreferences(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userAnchorExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(prefId)
+          && isValidPreferences(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'preferredName', 'wakeUpTime', 'bedtimeTarget', 'sleepHoursTarget',
+            'alarmSound', 'morningIntention', 'darkMode', 'quietHoursStart',
+            'quietHoursEnd', 'notificationsEnabled', 'dashboardWidgets',
+            'morningChecklist', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(prefId);
+      }
+
+      match /goals/{goalId} {
+        allow get: if isOwner(userId) && isValidId(goalId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(goalId)
+          && isValidGoal(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userAnchorExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(goalId)
+          && isValidGoal(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (existing().status != 'achieved' && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'category', 'horizon', 'year', 'startingValue',
+              'targetValue', 'currentValue', 'unit', 'targetDate', 'priority', 'status',
+              'milestones', 'milestoneDone', 'visionId', 'updatedAt'
+            ])) ||
+            (existing().status == 'achieved' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+        allow delete: if isOwner(userId) && isValidId(goalId);
+      }
+
+      match /visionItems/{visionId} {
+        allow get: if isOwner(userId) && isValidId(visionId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(visionId)
+          && isValidVisionItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userAnchorExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(visionId)
+          && isValidVisionItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'category', 'affirmation', 'targetDate',
+            'imageUrl', 'linkedGoalId', 'progress', 'status', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(visionId);
+      }
+
+      match /habits/{habitId} {
+        allow get: if isOwner(userId) && isValidId(habitId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(habitId)
+          && isValidHabit(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userAnchorExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(habitId)
+          && isValidHabit(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'frequency', 'targetDaysPerWeek', 'reminderTime',
+            'targetDurationMinutes', 'restDays', 'completedDates', 'currentStreak',
+            'longestStreak', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(habitId);
+      }
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(taskId)
+          && isValidTask(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userAnchorExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(taskId)
+          && isValidTask(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'verificationType', 'actualMinutes', 'proofNote', 'aiEvaluation', 'missedReason', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'date', 'startTime', 'durationMinutes', 'category', 'priority', 'calendarEventId', 'updatedAt'
+            ])
+          );
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /periodLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(logId)
+          && isValidPeriodLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userAnchorExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(logId)
+          && isValidPeriodLog(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'isPeriodDay', 'bleedingIntensity', 'energyLevel', 'sleepQuality',
+            'mood', 'symptoms', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /wellnessLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(logId)
+          && isValidWellnessLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userAnchorExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(logId)
+          && isValidWellnessLog(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'weightKg', 'targetWeightKg', 'workoutType', 'workoutMinutes',
+            'steps', 'waterLiters', 'sleepHours', 'energyLevel', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /careerItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(itemId)
+          && isValidCareerItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userAnchorExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(itemId)
+          && isValidCareerItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'company', 'status', 'progress', 'targetDate', 'jobLink', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /financeRecords/{recordId} {
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(recordId)
+          && isValidFinanceRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userAnchorExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(recordId)
+          && isValidFinanceRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'amount', 'targetAmount', 'date', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(recordId);
+      }
+
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(projectId)
+          && isValidProject(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userAnchorExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(projectId)
+          && isValidProject(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'objective', 'status', 'progress', 'revenueTarget',
+            'revenueActual', 'expenses', 'deadline', 'nextAction', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+
+      match /reflections/{reflectionId} {
+        allow get: if isOwner(userId) && isValidId(reflectionId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(reflectionId)
+          && isValidReflection(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userAnchorExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(reflectionId)
+          && isValidReflection(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'topThreeDone', 'routineFollowed', 'exercised', 'learnedSomething',
+            'financesManaged', 'mood', 'happyMoment', 'tomorrowImprovement',
+            'gratitudeNote', 'productivityScore', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(reflectionId);
+      }
+
+      match /aiMessages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(messageId)
+          && isValidAiMessage(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userAnchorExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(messageId)
+          && isValidAiMessage(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && existing().actionStatus == 'pending_approval'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['actionStatus']);
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+    }
+  }
+}
